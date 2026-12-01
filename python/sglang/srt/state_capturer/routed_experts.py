@@ -1,7 +1,5 @@
 from typing import Any, Optional
 
-import numpy as np
-import pybase64
 import torch
 import torch.nn.functional as F
 
@@ -27,6 +25,7 @@ from sglang.srt.runtime_context import (
     is_scheduler_io_rank,
 )
 from sglang.srt.state_capturer.base import BaseTopkCapturer, TopkCaptureOutput
+from sglang.srt.state_capturer.utils import decode_base64_int32
 from sglang.srt.utils.device import async_d2h
 
 # Key of the routed-expert rows in the tensor dicts pipeline stages exchange.
@@ -282,10 +281,7 @@ def extract_routed_experts_from_meta_info(data):
     # We left this function for user to change it back to normal int32
     # See detokenizer_manager::_extract_routed_experts
     routed_experts_base64 = data["meta_info"].get("routed_experts", None)
-    routed_experts = np.frombuffer(
-        pybase64.b64decode(routed_experts_base64.encode("utf-8")), dtype=np.int32
-    )
-    return routed_experts
+    return decode_base64_int32(routed_experts_base64)
 
 
 def disable_routed_experts_capture_for_draft(model: Any) -> None:

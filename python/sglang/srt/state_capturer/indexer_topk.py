@@ -1,8 +1,6 @@
 import logging
 from typing import Optional
 
-import numpy as np
-import pybase64
 import torch
 
 from sglang.srt.configs.model_config import ModelConfig, get_num_indexer_layers
@@ -13,6 +11,7 @@ from sglang.srt.runtime_context import (
     get_schedule,
 )
 from sglang.srt.state_capturer.base import BaseTopkCapturer
+from sglang.srt.state_capturer.utils import decode_base64_int32
 
 logger = logging.getLogger(__name__)
 
@@ -82,10 +81,7 @@ def extract_indexer_topk_from_meta_info(data):
     # base64-encoded int32 bytes. Caller reshapes to (seqlen-1, num_indexer_layers,
     # index_topk).
     indexer_topk_base64 = data["meta_info"].get("indexer_topk", None)
-    indexer_topk = np.frombuffer(
-        pybase64.b64decode(indexer_topk_base64.encode("utf-8")), dtype=np.int32
-    )
-    return indexer_topk
+    return decode_base64_int32(indexer_topk_base64)
 
 
 def create_indexer_capturer(
