@@ -47,12 +47,10 @@ class MXFP4QuantizeUtil:
             # If this behavior is not desired, please modify the code accordingly
             left_side = x[..., 0::2]  # Even indices (0, 2, 4...)
             right_side = x[..., 1::2]  # Odd indices (1, 3, 5...)
-            new_data = (
-                right_side.clone() << 4
-            )  # Put odd indices (higher addresses) in high bits
-            new_data[..., : left_side.shape[-1]] += (
-                left_side  # Put even indices in low bits
-            )
+            # The shift already returns fresh storage, so cloning right_side first
+            # only creates an extra full-size temporary.
+            new_data = right_side << 4
+            new_data[..., : left_side.shape[-1]] |= left_side
             return new_data
 
         if block_size is None:
