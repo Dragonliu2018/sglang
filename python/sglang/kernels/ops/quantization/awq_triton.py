@@ -164,21 +164,18 @@ def awq_dequantize_decomposition(
     scales: torch.Tensor,
     zeros: torch.Tensor,
 ) -> torch.Tensor:
-    qweight_tmp = qweight
-    qzeros_tmp = zeros
-    qweight_list = []
-    qzeros_list = []
-    shifts = [0, 4, 1, 5, 2, 6, 3, 7]
-    for i in range(0, 8):
-        shift_num = shifts[i] * 4
-        qzeros_list.append((qzeros_tmp.reshape(-1, 1) >> shift_num) & 0xF)
-        qweight_list.append((qweight_tmp.reshape(-1, 1) >> shift_num) & 0xF)
+    # Broadcast all eight nibble shifts in reverse AWQ packing order.
+    shifts = torch.tensor(
+        [0, 16, 4, 20, 8, 24, 12, 28], dtype=torch.int32, device=qweight.device
+    )
     qzeros_tmp = (
-        torch.cat(qzeros_list, dim=-1).reshape(qzeros_tmp.shape[0], -1).to(scales.dtype)
+        ((zeros.unsqueeze(-1) >> shifts) & 0xF)
+        .reshape(zeros.shape[0], -1)
+        .to(scales.dtype)
     )
     qweight_tmp = (
-        torch.cat(qweight_list, dim=-1)
-        .reshape(qweight_tmp.shape[0], -1)
+        ((qweight.unsqueeze(-1) >> shifts) & 0xF)
+        .reshape(qweight.shape[0], -1)
         .to(scales.dtype)
     )
     res = (
