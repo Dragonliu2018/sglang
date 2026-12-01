@@ -372,7 +372,7 @@ def seqlens_expand_triton(
     N = extend_seq_lens.numel()
 
     offsets = torch.zeros(N + 1, device=extend_seq_lens.device, dtype=torch.int32)
-    offsets[1:] = torch.cumsum(extend_seq_lens, dim=0)
+    torch.cumsum(extend_seq_lens, dim=0, out=offsets[1:])
     output = torch.empty(total_len, device=extend_seq_lens.device, dtype=torch.int32)
 
     BLOCK = triton.next_power_of_2(max_q_len)
