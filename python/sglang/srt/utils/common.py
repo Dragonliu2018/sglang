@@ -19,6 +19,7 @@ import argparse
 import asyncio
 import functools
 import importlib
+import inspect
 import itertools
 import logging
 import os
@@ -444,6 +445,12 @@ def flatten_nested_list(nested_list):
         ]
     else:
         return [nested_list]
+
+
+@lru_cache
+def get_callable_parameters(callable_):
+    """Return an immutable, cached constructor/function parameter mapping."""
+    return inspect.signature(callable_).parameters
 
 
 def fast_topk(values, topk, dim):

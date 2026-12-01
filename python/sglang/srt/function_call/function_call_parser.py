@@ -1,4 +1,3 @@
-import inspect
 import logging
 from typing import Dict, List, Literal, Optional, Set, Tuple, Type, Union
 
@@ -67,6 +66,7 @@ from sglang.srt.function_call.utils import (
 )
 from sglang.srt.function_call.xing4_0_detector import Xing4_0Detector
 from sglang.srt.parser.response_template import ResponseTemplateToolDetector
+from sglang.srt.utils.common import get_callable_parameters
 
 logger = logging.getLogger(__name__)
 
@@ -146,8 +146,7 @@ class FunctionCallParser:
         if detector_class:
             kwargs = {}
             if tokenizer is not None:
-                sig = inspect.signature(detector_class)
-                if "tokenizer" in sig.parameters:
+                if "tokenizer" in get_callable_parameters(detector_class):
                     kwargs["tokenizer"] = tokenizer
             if issubclass(detector_class, ResponseTemplateToolDetector):
                 if prefix:

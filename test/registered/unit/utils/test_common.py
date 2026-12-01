@@ -10,7 +10,10 @@ import torch
 from PIL import Image
 
 from sglang.srt.multimodal.media_io import _load_image
-from sglang.srt.utils.common import flatten_arrays_to_int64_tensor
+from sglang.srt.utils.common import (
+    flatten_arrays_to_int64_tensor,
+    get_callable_parameters,
+)
 from sglang.srt.utils.device import (
     _get_device_sm_via_nvml,
     async_h2d_tensor,
@@ -29,6 +32,18 @@ from sglang.test.test_utils import CustomTestCase
 register_cpu_ci(est_time=11, suite="base-a-test-cpu")
 register_cuda_ci(est_time=12, stage="base-b", runner_config="1-gpu-small")
 register_amd_ci(est_time=5, stage="base-b", runner_config="1-gpu-small-amd")
+
+
+class TestGetCallableParameters(CustomTestCase):
+    def test_caches_parameter_mapping(self):
+        class Detector:
+            def __init__(self, tokenizer=None, enabled=False):
+                pass
+
+        first = get_callable_parameters(Detector)
+        second = get_callable_parameters(Detector)
+        self.assertIs(first, second)
+        self.assertEqual(tuple(first), ("tokenizer", "enabled"))
 
 
 @unittest.skipUnless(torch.cuda.is_available(), "requires CUDA")

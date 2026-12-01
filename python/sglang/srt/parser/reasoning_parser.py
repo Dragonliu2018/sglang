@@ -1,4 +1,3 @@
-import inspect
 import re
 from typing import Dict, List, Optional, Tuple, Type
 
@@ -49,6 +48,7 @@ from sglang.srt.parser.response_template import (
     ResponseTemplateReasoningDetector,
     grammar_holds_calls,
 )
+from sglang.srt.utils.common import get_callable_parameters
 
 
 class StreamingParseResult:
@@ -2556,22 +2556,20 @@ class ReasoningParser:
             if effort is not None:
                 kwargs["reasoning_effort"] = effort
 
+        parameters = get_callable_parameters(detector_class)
         if tokenizer is not None:
-            sig = inspect.signature(detector_class)
-            if "tokenizer" in sig.parameters:
+            if "tokenizer" in parameters:
                 kwargs["tokenizer"] = tokenizer
 
         if (
             isinstance(request, ChatCompletionRequest)
             and request._prompt_closed_reasoning
-            and "prompt_closed_reasoning"
-            in inspect.signature(detector_class).parameters
+            and "prompt_closed_reasoning" in parameters
         ):
             kwargs["prompt_closed_reasoning"] = True
 
         if tool_call_parser_active:
-            sig = inspect.signature(detector_class)
-            if "tool_call_parser_active" in sig.parameters:
+            if "tool_call_parser_active" in parameters:
                 kwargs["tool_call_parser_active"] = True
 
         if prefix is None:
