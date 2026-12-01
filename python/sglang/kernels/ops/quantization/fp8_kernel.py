@@ -1195,7 +1195,7 @@ if _is_hip:
     def _native_dynamic_per_tensor_quant_fp8(output, input, scale):
         """Native PyTorch fallback for dynamic per-tensor FP8 quantization when AITER is disabled."""
         eps = 1e-12
-        absmax = input.abs().max()
+        absmax = input.abs().amax()
         absmax = torch.clamp(absmax, min=eps)
         scale_val = absmax / fp8_max
         # Use copy_ instead of fill_ with .item() to avoid CPU-GPU sync
