@@ -6,6 +6,7 @@ import torch
 import triton
 
 from sglang.kernels.ops.attention.fla.utils import tensor_cache
+from sglang.srt.utils.device import async_h2d_tensor
 
 
 @tensor_cache
@@ -19,11 +20,12 @@ def prepare_chunk_indices(
 ) -> torch.LongTensor:
     indices = torch.cat(
         [
-            torch.arange(n)
+            torch.arange(n, dtype=cu_seqlens.dtype)
             for n in triton.cdiv(prepare_lens(cu_seqlens), chunk_size).tolist()
         ]
     )
-    return torch.stack([indices.eq(0).cumsum(0) - 1, indices], 1).to(cu_seqlens)
+    chunk_indices = torch.stack([indices.eq(0).cumsum(0) - 1, indices], 1)
+    return async_h2d_tensor(chunk_indices, cu_seqlens.device)
 
 
 @tensor_cache
