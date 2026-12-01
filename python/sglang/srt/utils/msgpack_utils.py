@@ -204,6 +204,15 @@ def unpickle_values(values: list) -> list:
     return [unpickler.load() if _is_pickled_value(value) else value for value in values]
 
 
+def _cpu_tensor_bytes(tensor: torch.Tensor) -> memoryview:
+    """Expose a contiguous CPU tensor as bytes without redundant Torch ops."""
+    try:
+        return memoryview(tensor.numpy()).cast("B")
+    except (TypeError, RuntimeError):
+        # NumPy cannot expose some Torch dtypes (for example bfloat16).
+        return memoryview(tensor.reshape(-1).view(torch.uint8).numpy()).cast("B")
+
+
 def enc_hook(obj: object) -> object:
     if isinstance(obj, array):
         return _pack_buffer_ext(
@@ -211,8 +220,12 @@ def enc_hook(obj: object) -> object:
         )
     if isinstance(obj, torch.Tensor):
         tensor_dtype = _torch_dtype_name(obj.dtype)
-        tensor = obj.cpu().contiguous()
-        raw_data = tensor.reshape(-1).view(torch.uint8).numpy().data
+        if obj.is_cpu and obj.is_contiguous():
+            tensor = obj
+            raw_data = _cpu_tensor_bytes(tensor)
+        else:
+            tensor = obj.cpu().contiguous()
+            raw_data = tensor.reshape(-1).view(torch.uint8).numpy().data
         return _pack_buffer_ext(
             _MSGPACK_EXT_TORCH_TENSOR,
             (tuple(obj.shape), tensor_dtype, str(obj.device)),

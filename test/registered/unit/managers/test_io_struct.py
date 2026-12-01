@@ -438,6 +438,21 @@ class TestTokenizedReqInputMsgpack(unittest.TestCase):
             "0000000d939102a5696e743136a363707501000200",
         )
 
+    def test_cpu_tensor_ext_round_trip(self):
+        tensors = [
+            torch.tensor(7, dtype=torch.int64),
+            torch.arange(12, dtype=torch.float32).reshape(3, 4),
+            torch.arange(12, dtype=torch.bfloat16).reshape(3, 4),
+            torch.arange(12, dtype=torch.int16).reshape(3, 4).T,
+            torch.empty(0, dtype=torch.float32),
+        ]
+        for tensor in tensors:
+            ext = enc_hook(tensor)
+            restored = ext_hook(ext.code, memoryview(ext.data))
+            self.assertEqual(restored.dtype, tensor.dtype)
+            self.assertEqual(restored.shape, tensor.shape)
+            self.assertTrue(torch.equal(restored, tensor))
+
     @unittest.skipUnless(torch.cuda.is_available(), "CUDA is not available")
     def test_empty_cpu_tensor_restore_ignores_default_device(self):
         previous_device = torch.get_default_device()
