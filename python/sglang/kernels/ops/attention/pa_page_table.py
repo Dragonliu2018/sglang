@@ -18,8 +18,10 @@ def _build_pa_page_table_kernel(
     dst_page_table_ptr,
     kv_lens_ptr,
     window_size: tl.constexpr,
+    pa_max_len,
     req_to_token_stride,
     dst_stride,
+    clear_tail: tl.constexpr,
     BLOCK_SIZE: tl.constexpr,
 ):
     """Build PA-SWA page_table directly from req_to_token.
@@ -44,16 +46,22 @@ def _build_pa_page_table_kernel(
     src_base = req_idx * req_to_token_stride
     dst_base = bid * dst_stride
 
-    for start in tl.range(0, kv_len, BLOCK_SIZE):
+    write_len = pa_max_len if clear_tail else kv_len
+    for start in tl.range(0, write_len, BLOCK_SIZE):
         offs = start + tl.arange(0, BLOCK_SIZE)
-        mask = offs < kv_len
+        in_bounds = offs < write_len
+        valid = offs < kv_len
         pos = tl.where(offs < pf, offs, offs + gap)
         kv_loc = tl.load(
             req_to_token_ptr + src_base + pos,
-            mask=mask,
+            mask=valid,
             other=0,
         )
-        tl.store(dst_page_table_ptr + dst_base + offs, kv_loc.to(tl.int32), mask=mask)
+        tl.store(
+            dst_page_table_ptr + dst_base + offs,
+            kv_loc.to(tl.int32),
+            mask=in_bounds,
+        )
 
 
 def _build_pa_page_table(
@@ -78,8 +86,9 @@ def _build_pa_page_table(
 
     Returns (page_table, kv_lens).
     """
-    if dst_page_table is None:
-        dst_page_table = torch.zeros(bs, pa_max_len, dtype=torch.int32, device=device)
+    clear_tail = dst_page_table is None
+    if clear_tail:
+        dst_page_table = torch.empty(bs, pa_max_len, dtype=torch.int32, device=device)
     if dst_kv_lens is None:
         dst_kv_lens = torch.empty(bs, dtype=torch.int32, device=device)
     if bs > 0 and pa_max_len > 0:
@@ -91,8 +100,10 @@ def _build_pa_page_table(
             dst_page_table,
             dst_kv_lens,
             window_size,
+            pa_max_len,
             req_to_token.stride(0),
             dst_page_table.stride(0),
+            clear_tail=clear_tail,
             BLOCK_SIZE=256,
         )
     return dst_page_table, dst_kv_lens
