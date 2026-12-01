@@ -68,6 +68,10 @@ from pydantic import (
     PrivateAttr,
     SerializationInfo,
     StrictBool,
+    TypeAdapter,
+    ValidationError,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
     field_serializer,
     field_validator,
     model_serializer,
@@ -1563,8 +1567,42 @@ class MultimodalEmbeddingInput(BaseModel):
     video: Optional[str] = None
 
 
-EmbeddingInput = Union[
+_EmbeddingInputUnion = Union[
     List[int], List[List[int]], str, List[str], List[MultimodalEmbeddingInput]
+]
+_EMBEDDING_LIST_ADAPTERS = (
+    TypeAdapter(List[int]),
+    TypeAdapter(List[List[int]]),
+    TypeAdapter(List[str]),
+    TypeAdapter(List[MultimodalEmbeddingInput]),
+)
+
+
+def _validate_embedding_input(data: Any, handler: ValidatorFunctionWrapHandler):
+    """Skip unrelated union arms when a list's first item identifies its shape."""
+    if isinstance(data, list) and data:
+        first = data[0]
+        if isinstance(first, int):
+            adapter = _EMBEDDING_LIST_ADAPTERS[0]
+        elif isinstance(first, list):
+            adapter = _EMBEDDING_LIST_ADAPTERS[1]
+        elif isinstance(first, str):
+            adapter = _EMBEDDING_LIST_ADAPTERS[2]
+        elif isinstance(first, (dict, MultimodalEmbeddingInput)):
+            adapter = _EMBEDDING_LIST_ADAPTERS[3]
+        else:
+            return handler(data)
+        try:
+            return adapter.validate_python(data)
+        except ValidationError:
+            # Preserve the full union's coercion and error behavior for mixed or
+            # otherwise invalid inputs.
+            pass
+    return handler(data)
+
+
+EmbeddingInput = Annotated[
+    _EmbeddingInputUnion, WrapValidator(_validate_embedding_input)
 ]
 
 

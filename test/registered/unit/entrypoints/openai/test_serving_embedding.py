@@ -49,6 +49,7 @@ if "sgl_kernel" not in sys.modules:
     sys.meta_path.insert(0, _SglKernelMockFinder())
 
 from fastapi import Request
+from pydantic import TypeAdapter, ValidationError
 
 from sglang.srt.entrypoints.openai.protocol import (
     EmbeddingRequest,
@@ -60,6 +61,48 @@ from sglang.test.ci.ci_register import register_cpu_ci
 
 register_cpu_ci(est_time=10, suite="base-a-test-cpu")
 register_cpu_ci(est_time=6, suite="extra-test-cpu-intel")
+
+
+class EmbeddingProtocolTestCase(unittest.TestCase):
+    def test_plain_inputs_match_the_unoptimized_union(self):
+        plain = TypeAdapter(
+            list[int]
+            | list[list[int]]
+            | str
+            | list[str]
+            | list[MultimodalEmbeddingInput]
+        )
+        inputs = [
+            "hello",
+            [1, 2, 3],
+            [[1, 2], [3]],
+            ["one", "two"],
+            [{"text": "caption", "image": "image-data"}],
+            [],
+        ]
+        for value in inputs:
+            self.assertEqual(
+                EmbeddingRequest(input=value).input,
+                plain.validate_python(value),
+            )
+
+    def test_invalid_inputs_match_the_unoptimized_union(self):
+        plain = TypeAdapter(
+            list[int]
+            | list[list[int]]
+            | str
+            | list[str]
+            | list[MultimodalEmbeddingInput]
+        )
+        for value in ([1, {"text": "mixed"}], [[1], "mixed"], [object()]):
+            with self.assertRaises(ValidationError) as expected:
+                plain.validate_python(value)
+            with self.assertRaises(ValidationError) as actual:
+                EmbeddingRequest(input=value)
+            self.assertEqual(
+                actual.exception.errors(include_url=False)[0]["type"],
+                expected.exception.errors(include_url=False)[0]["type"],
+            )
 
 
 # Mock TokenizerManager for embedding tests
