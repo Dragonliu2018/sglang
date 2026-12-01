@@ -16,6 +16,7 @@ import triton.language as tl
 
 from .autotune import autotune_cache_kwargs, prune_oversized_tiles
 from .mamba_ssm import softplus
+from .triton_helpers import fast_exp
 
 
 @triton.autotune(
@@ -333,10 +334,12 @@ def _chunk_state_fwd_kernel(
             tl.float32
         )
         if not HAS_SEQ_IDX:
-            scale = tl.exp(dA_cs_last - dA_cs_k) * dt_k
+            scale = fast_exp(dA_cs_last - dA_cs_k) * dt_k
         else:
             scale = tl.where(
-                seq_idx_k == seq_idx_last, tl.exp(dA_cs_last - dA_cs_k) * dt_k, 0.0
+                seq_idx_k == seq_idx_last,
+                fast_exp(dA_cs_last - dA_cs_k) * dt_k,
+                0.0,
             )
         b *= scale[:, None]
         b = b.to(x_ptr.dtype.element_ty)
@@ -566,7 +569,7 @@ def _chunk_state_varlen_kernel(
         )
         scale = tl.where(
             (offs_k >= start_idx_cur - k) & (offs_k < chunk_size_limit - k),
-            tl.exp(dA_cs_last - dA_cs_k) * dt_k,
+            fast_exp(dA_cs_last - dA_cs_k) * dt_k,
             0.0,
         )
         b *= scale[:, None]
@@ -616,7 +619,7 @@ def _chunk_state_varlen_kernel(
             other=0.0,
         ).to(tl.float32)
 
-        scale = tl.exp(dA_cs_last - dA_cs_boundary)
+        scale = fast_exp(dA_cs_last - dA_cs_boundary)
         acc += past_states * scale
 
     states = acc.to(states_ptr.dtype.element_ty)

@@ -13,6 +13,7 @@ import triton
 import triton.language as tl
 
 from .autotune import autotune_cache_kwargs, prune_oversized_tiles
+from .triton_helpers import fast_exp
 
 
 @triton.autotune(
@@ -174,7 +175,7 @@ def _state_passing_fwd_kernel(
                 scale_mask = seq_idx_chunk_end == prev_seq_idx_chunk_end
             prev_seq_idx_chunk_end = seq_idx_chunk_end
 
-        scale = tl.where(scale_mask, tl.exp(dA_cs), 0.0)
+        scale = tl.where(scale_mask, fast_exp(dA_cs), 0.0)
         states = scale * states + new_states
         if c < nchunks - 1:
             tl.store(out_ptrs, states, mask=offs_m < dim)

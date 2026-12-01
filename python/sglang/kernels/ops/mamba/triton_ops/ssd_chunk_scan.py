@@ -14,6 +14,7 @@ import triton.language as tl
 from packaging import version
 
 from .autotune import autotune_cache_kwargs, prune_oversized_tiles
+from .triton_helpers import fast_exp
 
 TRITON_22 = version.parse(triton.__version__) >= version.parse("2.2.0")
 
@@ -408,13 +409,13 @@ def _chunk_scan_fwd_kernel(
         if HAS_SEQ_IDX:
             if not HAS_INITSTATES:
                 # - this is for continuous batching where there is no init states
-                scale_m = tl.where(seq_idx_m == seq_idx_prev, tl.exp(dA_cs_m), 0.0)
+                scale_m = tl.where(seq_idx_m == seq_idx_prev, fast_exp(dA_cs_m), 0.0)
             else:
                 # - if there is initstates, we will rely on prev_states, no zeroing
                 #   required.
-                scale_m = tl.exp(dA_cs_m - dA_cs_m_boundary)
+                scale_m = fast_exp(dA_cs_m - dA_cs_m_boundary)
         else:
-            scale_m = tl.exp(dA_cs_m)
+            scale_m = fast_exp(dA_cs_m)
         if BLOCK_SIZE_DSTATE <= 128:
             C = tl.load(
                 C_ptrs,
@@ -476,7 +477,7 @@ def _chunk_scan_fwd_kernel(
         )
         # If there's seq_idx, we already set cb[i, j] = 0 for seq_idx[i] != seq_idx[j].
         # So we don't need masking wrt seq_idx here.
-        cb *= tl.exp(dA_cs_m[:, None] - dA_cs_k[None, :])
+        cb *= fast_exp(dA_cs_m[:, None] - dA_cs_k[None, :])
         dt_k = tl.load(dt_ptrs, mask=offs_k < chunk_size - k, other=0.0).to(tl.float32)
         cb *= dt_k
         if IS_CAUSAL:
