@@ -71,7 +71,7 @@ class FP4MXBlock16KVQuantizeUtil:
         reshaped = tensor.view(b, m * n // 16, 16)
 
         # Compute scale factors per block
-        block_max = reshaped.abs().max(dim=-1, keepdim=True).values
+        block_max = reshaped.abs().amax(dim=-1, keepdim=True)
         scale_exp = torch.ceil(torch.log2(torch.clamp(block_max / E2M1_MAX, min=1e-10)))
         scale_factors = (scale_exp + 127).squeeze(-1).to(torch.uint8)
 
