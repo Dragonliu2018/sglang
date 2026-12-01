@@ -62,7 +62,7 @@ class MXFP4QuantizeUtil:
         original_dtype = input.dtype
         input = input.view(-1, block_size)
         # get scales
-        input_amax = input.abs().max(dim=-1, keepdim=True).values
+        input_amax = input.abs().amax(dim=-1, keepdim=True)
         descale = input_amax / cls.E2M1_max
         min_value = torch.tensor(-127.0, device=descale.device)
         e8m0_scale = torch.ceil(torch.maximum(torch.log2(descale), min_value))
