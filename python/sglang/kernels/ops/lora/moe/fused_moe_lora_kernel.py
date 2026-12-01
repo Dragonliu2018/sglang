@@ -235,6 +235,10 @@ def _fused_moe_lora_shrink(
 ) -> None:
     w1_lora_a_stacked = lora_a_stacked[0]
 
+    # A split cannot own work when K has fewer tiles than SPLIT_K. Capping the
+    # launch avoids programs whose K loop is empty.
+    split_k = min(split_k, triton.cdiv(K, block_size_k))
+
     use_gdc = current_arch().supports_pdl
     shrink_config = {
         "BLOCK_SIZE_M": block_size_m,
