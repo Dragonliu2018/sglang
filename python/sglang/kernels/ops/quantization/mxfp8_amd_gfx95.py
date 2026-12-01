@@ -275,5 +275,8 @@ def dequant_block_fp8_weight_to_bf16(
     n, k = weight.shape
     block_n, block_k = block_size
     scale = weight_scale.float().repeat_interleave(block_n, dim=0)[:n]
+    if k % block_k == 0:
+        blocks = weight.float().unflatten(-1, (-1, block_k))
+        return (blocks * scale.unsqueeze(-1)).flatten(-2).to(torch.bfloat16)
     scale = scale.repeat_interleave(block_k, dim=1)[:, :k]
     return (weight.float() * scale).to(torch.bfloat16)
