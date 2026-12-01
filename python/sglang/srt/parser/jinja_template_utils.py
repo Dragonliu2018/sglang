@@ -4,6 +4,7 @@ This module provides utilities for analyzing and processing Jinja chat templates
 including content format detection and message processing.
 """
 
+import functools
 import logging
 
 import jinja2
@@ -80,6 +81,7 @@ def _try_extract_ast(chat_template: str):
         return None
 
 
+@functools.lru_cache(maxsize=32)
 def detect_jinja_template_content_format(chat_template: str) -> str:
     """
     Detect whether a chat template expects 'string' or 'openai' content format.

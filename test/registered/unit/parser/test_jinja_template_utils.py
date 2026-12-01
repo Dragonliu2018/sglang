@@ -18,6 +18,17 @@ register_cpu_ci(est_time=6, suite="extra-test-cpu-intel")
 class TestTemplateContentFormatDetection(CustomTestCase):
     """Test template content format detection functionality."""
 
+    def test_content_format_detection_is_cached(self):
+        template = "{% for item in message['content'] %}{{ item }}{% endfor %}"
+        detect_jinja_template_content_format.cache_clear()
+
+        self.assertEqual(detect_jinja_template_content_format(template), "openai")
+        before = detect_jinja_template_content_format.cache_info()
+        self.assertEqual(detect_jinja_template_content_format(template), "openai")
+        after = detect_jinja_template_content_format.cache_info()
+
+        self.assertEqual(after.hits, before.hits + 1)
+
     def test_detect_tool_result_id_association(self):
         attribute_template = """
         {% for message in messages %}
