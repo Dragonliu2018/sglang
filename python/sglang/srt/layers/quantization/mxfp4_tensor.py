@@ -90,7 +90,8 @@ class MXFP4QuantizeUtil:
             # Create a new tensor with alternating values
             shape = list(x.shape)
             shape[-1] = shape[-1] * 2
-            result = torch.zeros(shape, dtype=torch.uint8, device=x.device)
+            # Both even and odd lanes below cover the complete output.
+            result = torch.empty(shape, dtype=torch.uint8, device=x.device)
 
             # Fill in the values - even indices get low bits, odd indices get high bits
             result[..., 0::2] = left_side  # Even indices from low bits
