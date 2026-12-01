@@ -12,6 +12,7 @@ import triton.language as tl
 from sglang.kernels.ops.attention.fla.utils import input_guard
 
 BT_LIST = [8, 16, 32, 64, 128]
+_L2NORM_ROWS_PER_PROGRAM = 32
 
 
 # @triton.autotune(
@@ -73,6 +74,26 @@ def l2norm_fwd_kernel(
     tl.store(p_y, b_y.to(p_y.dtype.element_ty), mask=m_x)
 
 
+@triton.jit
+def l2norm_fwd_multirow_kernel(
+    x,
+    y,
+    eps,
+    num_rows,
+    D: tl.constexpr,
+    BD: tl.constexpr,
+    ROWS_PER_PROGRAM: tl.constexpr,
+):
+    row = tl.program_id(0) * ROWS_PER_PROGRAM + tl.arange(0, ROWS_PER_PROGRAM)[:, None]
+    col = tl.arange(0, BD)[None, :]
+    row_mask = row < num_rows
+    mask = row_mask & (col < D)
+    values = tl.load(x + row * D + col, mask=mask, other=0.0).to(tl.float32)
+    square_sum = tl.sum(tl.where(row_mask, values * values, 0.0), axis=1)[:, None]
+    normalized = values * tl.rsqrt(square_sum + eps)
+    tl.store(y + row * D + col, normalized, mask=mask)
+
+
 def l2norm_fwd(
     x: torch.Tensor, eps: float = 1e-6, output_dtype: Optional[torch.dtype] = None
 ):
@@ -93,20 +114,16 @@ def l2norm_fwd(
         raise RuntimeError("This layer doesn't support feature dim >= 64KB.")
 
     if D <= 512:
-
-        def grid(meta):
-            return (triton.cdiv(T, meta["BT"]),)
-
-        l2norm_fwd_kernel[grid](
+        l2norm_fwd_multirow_kernel[(triton.cdiv(T, _L2NORM_ROWS_PER_PROGRAM),)](
             x,
             y,
             eps,
-            T=T,
+            num_rows=T,
             D=D,
             BD=BD,
-            BT=16,
             num_warps=8,
             num_stages=3,
+            ROWS_PER_PROGRAM=_L2NORM_ROWS_PER_PROGRAM,
         )
     else:
         l2norm_fwd_kernel1[(T,)](
