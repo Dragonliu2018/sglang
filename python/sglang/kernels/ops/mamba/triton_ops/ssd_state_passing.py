@@ -12,7 +12,7 @@ import torch
 import triton
 import triton.language as tl
 
-from .autotune import autotune_cache_kwargs, prune_oversized_tiles
+from .autotune import autotune_cache_kwargs, launch_autotuned, prune_oversized_tiles
 
 
 @triton.autotune(
@@ -232,7 +232,9 @@ def _state_passing_fwd(
     )
     grid = lambda META: (triton.cdiv(dim, META["BLOCK_SIZE"]), batch, nheads)
     with torch.get_device_module(states.device).device(states.device.index):
-        _state_passing_fwd_kernel[grid](
+        launch_autotuned(
+            _state_passing_fwd_kernel,
+            grid,
             states,
             out,
             final_states,

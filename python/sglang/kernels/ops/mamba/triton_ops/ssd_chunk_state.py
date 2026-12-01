@@ -14,7 +14,7 @@ import torch
 import triton
 import triton.language as tl
 
-from .autotune import autotune_cache_kwargs, prune_oversized_tiles
+from .autotune import autotune_cache_kwargs, launch_autotuned, prune_oversized_tiles
 from .mamba_ssm import softplus
 
 
@@ -651,7 +651,9 @@ def _chunk_cumsum_fwd(
         triton.cdiv(nheads, META["BLOCK_SIZE_H"]),
     )
     with torch.get_device_module(dt.device).device(dt.device.index):
-        _chunk_cumsum_fwd_kernel[grid_chunk_cs](
+        launch_autotuned(
+            _chunk_cumsum_fwd_kernel,
+            grid_chunk_cs,
             dt,
             A,
             dt_bias,
@@ -711,7 +713,9 @@ def _chunk_state_fwd(
         nheads,
     )
     with torch.get_device_module(x.device).device(x.device.index):
-        _chunk_state_fwd_kernel[grid](
+        launch_autotuned(
+            _chunk_state_fwd_kernel,
+            grid,
             x,
             B,
             states,
@@ -787,7 +791,9 @@ def chunk_state_varlen(
         nheads,
     )
     with torch.get_device_module(x.device).device(x.device.index):
-        _chunk_state_varlen_kernel[grid](
+        launch_autotuned(
+            _chunk_state_varlen_kernel,
+            grid,
             x,
             B,
             dt,

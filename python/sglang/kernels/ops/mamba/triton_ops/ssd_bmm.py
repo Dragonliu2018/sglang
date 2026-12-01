@@ -14,7 +14,7 @@ import torch
 import triton
 import triton.language as tl
 
-from .autotune import autotune_cache_kwargs, prune_oversized_tiles
+from .autotune import autotune_cache_kwargs, launch_autotuned, prune_oversized_tiles
 
 
 @triton.autotune(
@@ -242,7 +242,9 @@ def _bmm_chunk_fwd(a, b, chunk_size, seq_idx=None, causal=False, output_dtype=No
         nchunks if not has_groups else nchunks * ngroups,
     )
     with torch.get_device_module(a.device).device(a.device.index):
-        _bmm_chunk_fwd_kernel[grid](
+        launch_autotuned(
+            _bmm_chunk_fwd_kernel,
+            grid,
             a,
             b,
             out,

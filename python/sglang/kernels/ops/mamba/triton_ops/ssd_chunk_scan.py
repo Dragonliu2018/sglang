@@ -13,7 +13,7 @@ import triton
 import triton.language as tl
 from packaging import version
 
-from .autotune import autotune_cache_kwargs, prune_oversized_tiles
+from .autotune import autotune_cache_kwargs, launch_autotuned, prune_oversized_tiles
 
 TRITON_22 = version.parse(triton.__version__) >= version.parse("2.2.0")
 
@@ -622,7 +622,9 @@ def _chunk_scan_fwd(
         if z is not None
         else (0, 0, 0, 0)
     )
-    _chunk_scan_fwd_kernel[grid](
+    launch_autotuned(
+        _chunk_scan_fwd_kernel,
+        grid,
         cb,
         x,
         z,
