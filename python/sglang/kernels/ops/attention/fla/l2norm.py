@@ -36,7 +36,7 @@ def l2norm_fwd_kernel1(
     mask = cols < D
     b_x = tl.load(x + cols, mask=mask, other=0.0).to(tl.float32)
     b_var = tl.sum(b_x * b_x, axis=0)
-    b_rstd = 1 / tl.sqrt(b_var + eps)
+    b_rstd = tl.rsqrt(b_var + eps)
     # tl.store(Rstd + i_t, rstd)
     # Normalize and apply linear transformation
     b_y = b_x * b_rstd
@@ -69,7 +69,7 @@ def l2norm_fwd_kernel(
     p_y = y + o_t[:, None] * D + o_d[None, :]
     b_x = tl.load(p_x, mask=m_x, other=0.0).to(tl.float32)
     b_var = tl.sum(b_x * b_x, axis=1)
-    b_y = b_x / tl.sqrt(b_var + eps)[:, None]
+    b_y = b_x * tl.rsqrt(b_var + eps)[:, None]
     tl.store(p_y, b_y.to(p_y.dtype.element_ty), mask=m_x)
 
 
