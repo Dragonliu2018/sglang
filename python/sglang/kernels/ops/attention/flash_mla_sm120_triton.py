@@ -237,8 +237,8 @@ def _run_triton_sparse_decode(
     if not q3.is_contiguous():
         q3 = q3.contiguous()
 
-    out = torch.zeros(B, H, D, dtype=torch.bfloat16, device=q.device)
-    lse = torch.full((B, H), float("-inf"), dtype=torch.float32, device=q.device)
+    out = torch.empty(B, H, D, dtype=torch.bfloat16, device=q.device)
+    lse = torch.empty((B, H), dtype=torch.float32, device=q.device)
 
     # Round topk for autotune key stability
     topk_rounded = triton.next_power_of_2(topk)
