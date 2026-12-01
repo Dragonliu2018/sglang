@@ -21,6 +21,7 @@ import triton
 import triton.language as tl
 
 from sglang.srt.utils import get_device_core_count
+from sglang.srt.utils.device import async_h2d
 
 
 @triton.jit
@@ -130,7 +131,7 @@ def _get_cached_token_ids_tensor(
         _cached_token_id_tensors.move_to_end(key)
         return cached
 
-    token_ids_tensor = torch.tensor(token_ids, dtype=torch.int32, device=device)
+    token_ids_tensor = async_h2d(token_ids, dtype=torch.int32, device=device)
     _cached_token_id_tensors[key] = token_ids_tensor
     if len(_cached_token_id_tensors) > _MAX_TOKEN_ID_TENSOR_CACHE_SIZE:
         _cached_token_id_tensors.popitem(last=False)

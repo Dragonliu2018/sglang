@@ -8,6 +8,17 @@ import triton
 import triton.language as tl
 
 from sglang.srt.utils import get_device_core_count
+from sglang.srt.utils.device import async_h2d, async_h2d_tensor
+
+
+def _prepare_indices(
+    indices: Union[List[int], torch.Tensor], device: torch.device
+) -> torch.Tensor:
+    if isinstance(indices, list):
+        return async_h2d(indices, dtype=torch.int32, device=device)
+    if indices.dtype != torch.int32:
+        indices = indices.to(dtype=torch.int32)
+    return async_h2d_tensor(indices, device)
 
 
 @triton.jit
@@ -110,8 +121,8 @@ def apply_token_bitmask_inplace_triton(
     vocab_size = min(logits_shape[1], bitmask_shape[1] * BITS_PER_BLOCK)
 
     num_rows = None
-    if isinstance(indices, list) or isinstance(indices, torch.Tensor):
-        indices = torch.tensor(indices, dtype=torch.int32, device=logits.device)
+    if isinstance(indices, (list, torch.Tensor)):
+        indices = _prepare_indices(indices, logits.device)
         num_rows = indices.shape[0]
     else:
         assert logits_shape[0] == bitmask_shape[0], (
