@@ -76,7 +76,9 @@ def rtx_pro_5000():
     """Resolve tables as if we were running on the RTX PRO 5000."""
     with mock.patch.object(fp8_kernel, "get_device_name", lambda: _RTX_PRO_5000):
         fp8_kernel.get_w8a8_channelwise_fp8_configs.cache_clear()
+        fp8_kernel.get_w8a8_channelwise_fp8_config.cache_clear()
         yield _RTX_PRO_5000
+        fp8_kernel.get_w8a8_channelwise_fp8_config.cache_clear()
         fp8_kernel.get_w8a8_channelwise_fp8_configs.cache_clear()
 
 
@@ -146,7 +148,21 @@ def test_lookup_snaps_to_nearest_bucket(rtx_pro_5000):
             )
             assert got == expected, f"N={N}, K={K} M={tuned_bucket + offset}"
         got = fp8_kernel.get_w8a8_channelwise_fp8_config(N=N, K=K, M=tuned_bucket)
-        assert got == expected
+    assert got == expected
+
+
+def test_lookup_result_is_cached():
+    configs = {1: {"BLOCK_SIZE_M": 16}, 128: {"BLOCK_SIZE_M": 64}}
+    fp8_kernel.get_w8a8_channelwise_fp8_config.cache_clear()
+    with mock.patch.object(
+        fp8_kernel, "get_w8a8_channelwise_fp8_configs", return_value=configs
+    ) as load_configs:
+        first = fp8_kernel.get_w8a8_channelwise_fp8_config(N=2048, K=2048, M=96)
+        second = fp8_kernel.get_w8a8_channelwise_fp8_config(N=2048, K=2048, M=96)
+
+    assert first is configs[128]
+    assert second is first
+    load_configs.assert_called_once_with(2048, 2048)
 
 
 def test_null_bucket_stays_null(rtx_pro_5000):

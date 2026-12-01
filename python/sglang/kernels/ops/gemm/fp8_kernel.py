@@ -490,6 +490,7 @@ def get_w8a8_channelwise_fp8_configs(N: int, K: int) -> Optional[Dict[int, Any]]
         return {int(key): val for key, val in json.load(f).items()}
 
 
+@functools.lru_cache
 def get_w8a8_channelwise_fp8_config(N: int, K: int, M: int) -> Optional[Dict[str, int]]:
     """Tuned `triton_scaled_mm` config for this GEMM, or None to keep the default.
 
