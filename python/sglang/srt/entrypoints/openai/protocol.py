@@ -25,6 +25,7 @@ from typing import (
     Annotated,
     Any,
     Callable,
+    ClassVar,
     Dict,
     List,
     Literal,
@@ -1150,7 +1151,7 @@ class ChatCompletionRequest(PDRoutingFields):
     priority: Optional[int] = None
 
     # OpenAI/SGLang default sampling parameters
-    _DEFAULT_SAMPLING_PARAMS = {
+    _DEFAULT_SAMPLING_PARAMS: ClassVar[Dict[str, float]] = {
         "temperature": 1.0,
         "top_p": 1.0,
         "top_k": -1,
@@ -2181,7 +2182,7 @@ class ResponsesRequest(PDRoutingFields):
     repetition_penalty: Optional[float] = None
 
     # Default sampling parameters
-    _DEFAULT_SAMPLING_PARAMS = {
+    _DEFAULT_SAMPLING_PARAMS: ClassVar[Dict[str, float]] = {
         "temperature": 0.7,
         "top_p": 1.0,
         "top_k": -1,

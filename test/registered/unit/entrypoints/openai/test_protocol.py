@@ -34,6 +34,7 @@ from sglang.srt.entrypoints.openai.protocol import (
     DeltaMessage,
     Function,
     FunctionResponse,
+    ResponsesRequest,
     Tool,
     ToolCall,
     UsageInfo,
@@ -81,6 +82,13 @@ class TestChatCompletionRequest(CustomTestCase):
         with self.assertRaises(ValidationError) as ctx:
             self._chat_request(**params)
         self.assertEqual([error["loc"] for error in ctx.exception.errors()], [(field,)])
+
+    def test_sampling_defaults_are_class_constants(self):
+        for request_type in (ChatCompletionRequest, ResponsesRequest):
+            with self.subTest(request_type=request_type.__name__):
+                self.assertNotIn(
+                    "_DEFAULT_SAMPLING_PARAMS", request_type.__private_attributes__
+                )
 
     def test_full_assistant_ebnf_preserves_explicit_output_constraints(self):
         constraint = ("full_assistant_ebnf", 'root ::= "generated"')
