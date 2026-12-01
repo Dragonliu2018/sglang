@@ -5,6 +5,7 @@ import triton
 import triton.language as tl
 
 from sglang.kernels.arch import current_arch
+from sglang.srt.utils.device import async_h2d
 
 _LORA_PTR_DICT: dict[tuple[int, ...], torch.Tensor] = {}
 
@@ -21,10 +22,8 @@ def _get_ptr(lora_weights: list[torch.Tensor], device: torch.device):
     if (ptr_tensor := _LORA_PTR_DICT.get(key)) is not None:
         return ptr_tensor
 
-    tensor_ptrs = []
-    for lora_weight in lora_weights:
-        tensor_ptrs.append(lora_weight.data_ptr())
-    ptr_tensor = torch.tensor(tensor_ptrs, device=device, dtype=torch.uint64)
+    tensor_ptrs = [lora_weight.data_ptr() for lora_weight in lora_weights]
+    ptr_tensor = async_h2d(tensor_ptrs, dtype=torch.uint64, device=device)
 
     _LORA_PTR_DICT[key] = ptr_tensor
     return _LORA_PTR_DICT.get(key)
