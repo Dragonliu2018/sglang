@@ -208,16 +208,18 @@ def _block_quant_fp8_torch(
     num_rows, num_columns = x.shape
     padded_rows = triton.cdiv(num_rows, block_rows) * block_rows
     padded_columns = triton.cdiv(num_columns, block_columns) * block_columns
-    padded = F.pad(x, (0, padded_columns - num_columns, 0, padded_rows - num_rows))
-    blocks = padded.view(
+    padded = x
+    if (padded_rows, padded_columns) != (num_rows, num_columns):
+        padded = F.pad(x, (0, padded_columns - num_columns, 0, padded_rows - num_rows))
+    blocks = padded.float().reshape(
         padded_rows // block_rows,
         block_rows,
         padded_columns // block_columns,
         block_columns,
     )
-    scales = blocks.abs().float().amax(dim=(1, 3)).clamp(min=eps) / fp8_max
+    scales = blocks.abs().amax(dim=(1, 3)).clamp(min=eps) / fp8_max
     quantized = (
-        (blocks.float() / scales[:, None, :, None])
+        (blocks / scales[:, None, :, None])
         .clamp(min=fp8_min, max=fp8_max)
         .to(fp8_dtype)
         .reshape(padded_rows, padded_columns)
